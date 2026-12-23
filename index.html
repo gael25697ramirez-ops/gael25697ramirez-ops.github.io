@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Sky Flyer — AeroVerse Style</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,sans-serif;background:#070d1c;color:#f8fafc;user-select:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;font-family:system-ui,sans-serif;background:#070d1c;color:#f8fafc;user-select:none}
 canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-.hud{position:fixed;top:12px;left:12px;display:flex;flex-wrap:wrap;gap:7px;align-items:center;font:700 12px system-ui,sans-serif;background:rgba(7,13,28,.84);border:1px solid rgba(56,189,248,.35);padding:6px 11px;border-radius:999px;backdrop-filter:blur(6px)}
+.hud{position:fixed;top:12px;left:12px;display:flex;flex-wrap:wrap;gap:7px;align-items:center;font:700 12px system-ui,sans-serif;background:rgba(7,13,28,.84);border:1px solid rgba(56,189,248,.35);padding:6px 11px;border-radius:999px;backdrop-filter:blur(6px);z-index:5}
 button{border:0;border-radius:999px;padding:5px 11px;font:700 12px system-ui,sans-serif;background:#0284c7;color:#fff;cursor:pointer}
 button.on{background:#16a34a}
 .menu{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,rgba(30,58,138,.45),rgba(2,6,23,.88));padding:16px;z-index:10}
@@ -20,7 +20,15 @@ button.on{background:#16a34a}
 .mbtn.pri{background:#0284c7;border-color:#38bdf8;text-align:center}
 .mbtn:hover{filter:brightness(1.12)}
 .row{display:flex;gap:7px;margin-top:8px}
-.pill{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(7,13,28,.88);border:1px solid #38bdf8;color:#e0f2fe;padding:7px 14px;border-radius:999px;font:700 12px system-ui,sans-serif}
+.pill{position:fixed;top:58px;left:12px;max-width:calc(100vw - 180px);background:rgba(7,13,28,.88);border:1px solid #38bdf8;color:#e0f2fe;padding:6px 12px;border-radius:14px;font:700 11px system-ui,sans-serif;z-index:5}
+.touch-pad{position:fixed;bottom:16px;display:flex;gap:8px;align-items:flex-end;z-index:6}
+.touch-pad.left{left:14px}
+.touch-pad.right{right:14px}
+.tcol{display:grid;gap:8px}
+.tbtn{width:54px;height:54px;border-radius:16px;padding:0;background:rgba(15,23,42,.74);border:1.5px solid rgba(56,189,248,.55);color:#f8fafc;font:800 13px system-ui,sans-serif;display:grid;place-items:center;backdrop-filter:blur(4px);touch-action:none}
+.tbtn.wide{width:64px;font-size:11px}
+.tbtn.active{background:rgba(2,132,199,.92);border-color:#fde047;transform:scale(.95)}
+#rst-btn{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);padding:11px 22px;background:#dc2626;border:2px solid #fde047;font-size:14px;z-index:7}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -35,6 +43,23 @@ button.on{background:#16a34a}
   <button id="menu-btn" type="button">Menu</button>
 </div>
 <div id="lesson-pill" class="pill" hidden></div>
+<button id="rst-btn" type="button" hidden>Reset Aircraft</button>
+
+<div class="touch-pad left" id="pad-l" hidden>
+  <button class="tbtn" data-k="l" type="button" aria-label="Bank left">◀</button>
+  <button class="tbtn" data-k="r" type="button" aria-label="Bank right">▶</button>
+</div>
+<div class="touch-pad right" id="pad-r" hidden>
+  <div class="tcol">
+    <button class="tbtn wide" data-k="q" type="button">UP</button>
+    <button class="tbtn wide" data-k="e" type="button">DN</button>
+  </div>
+  <div class="tcol">
+    <button class="tbtn wide" data-k="sp" type="button">TOGA</button>
+    <button class="tbtn wide" data-k="u" type="button">THR+</button>
+    <button class="tbtn wide" data-k="d" type="button">THR-</button>
+  </div>
+</div>
 
 <div id="menu" class="menu">
   <div class="panel" id="home-view">
@@ -69,18 +94,19 @@ button.on{background:#16a34a}
 const I18N={
   en:{free:'Free Flight',acad:'Flight Academy',set:'Settings',back:'Back',tag:'Your world. Your flight. · Sussex County NJ (FWN → 12N)',pick:'Pick a training module:',lang:'Language',
     mods:['Camera and ground','Taxi and takeoff','Flight and autopilot','Approach and landing'],
-    tips:['Press C to switch Chase, Cockpit, Cabin & Top-Down','Hold Space to 55 kt, then hold Q to rotate','Climb to 95 m and press P to hold heading & altitude','Line up with blue runway 12N and descend gently']},
+    tips:['Tap Cam to switch Chase, Cockpit, Cabin & Top-Down','Hold TOGA to 55 kt, then hold UP to rotate','Climb to 95 m and tap AP to hold heading & altitude','Line up with blue runway 12N and descend gently']},
   es:{free:'Vuelo libre',acad:'Academia de vuelo',set:'Ajustes',back:'Volver',tag:'Tu mundo. Tu vuelo. · Sussex County NJ (FWN → 12N)',pick:'Elige un módulo:',lang:'Idioma',
     mods:['Cámara y tierra','Rodaje y despegue','Vuelo y piloto automático','Aproximación y aterrizaje'],
-    tips:['Pulsa C para cambiar entre Chase, Cockpit, Cabin y Top-Down','Mantén Espacio hasta 55 kt y pulsa Q para despegar','Sube a 95 m y pulsa P para piloto automático','Alinea con la pista azul 12N y baja suave']},
+    tips:['Toca Cam para cambiar Chase, Cockpit, Cabin y Top-Down','Mantén TOGA hasta 55 kt y mantén UP para despegar','Sube a 95 m y toca AP para piloto automático','Alinea con la pista azul 12N y baja suave']},
   ca:{free:'Vol lliure',acad:'Acadèmia de vol',set:'Configuració',back:'Tornar',tag:'El teu món. El teu vol. · Sussex County NJ (FWN → 12N)',pick:'Tria un mòdul:',lang:'Idioma',
     mods:['Càmera i terra','Rodatge i enlairament','Vol i pilot automàtic','Aproximació i aterratge'],
-    tips:['Prem C per canviar Chase, Cockpit, Cabin i Top-Down','Mantén Espai fins a 55 kt i prem Q per enlairar-te','Puja a 95 m i prem P per pilot automàtic','Alinea amb la pista blava 12N i baixa suau']}
+    tips:['Toca Cam per canviar Chase, Cockpit, Cabin i Top-Down','Mantén TOGA fins a 55 kt i mantén UP per enlairar-te','Puja a 95 m i toca AP per pilot automàtic','Alinea amb la pista blava 12N i baixa suau']}
 };
 let lang='en',activeMod=-1;
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const hudEl=document.getElementById('hud'),statusEl=document.getElementById('status'),readoutEl=document.getElementById('readout');
-const apBtn=document.getElementById('ap'),camBtn=document.getElementById('cam'),muteBtn=document.getElementById('mute');
+const apBtn=document.getElementById('ap'),camBtn=document.getElementById('cam'),muteBtn=document.getElementById('mute'),rstBtn=document.getElementById('rst-btn');
+const padL=document.getElementById('pad-l'),padR=document.getElementById('pad-r');
 const menuEl=document.getElementById('menu'),homeV=document.getElementById('home-view'),acadV=document.getElementById('acad-view'),setV=document.getElementById('set-view'),pillEl=document.getElementById('lesson-pill');
 let w=0,h=0;
 const resize=()=>{w=canvas.width=innerWidth;h=canvas.height=innerHeight};
@@ -111,7 +137,10 @@ document.getElementById('go-acad').onclick=()=>{homeV.hidden=true;acadV.hidden=f
 document.getElementById('go-set').onclick=()=>{homeV.hidden=true;setV.hidden=false};
 document.getElementById('back-acad').onclick=()=>{acadV.hidden=true;homeV.hidden=false};
 document.getElementById('back-set').onclick=()=>{setV.hidden=true;homeV.hidden=false};
-document.getElementById('menu-btn').onclick=()=>{running=false;hudEl.hidden=true;pillEl.hidden=true;menuEl.hidden=false;homeV.hidden=false;acadV.hidden=true;setV.hidden=true};
+document.getElementById('menu-btn').onclick=()=>{
+  running=false;hudEl.hidden=true;padL.hidden=true;padR.hidden=true;rstBtn.hidden=true;pillEl.hidden=true;
+  menuEl.hidden=false;homeV.hidden=false;acadV.hidden=true;setV.hidden=true;
+};
 
 const WORLD=4400,HALF=WORLD/2,MAX_SEATS=12;
 const LIGHTS=['#ef4444','#22c55e','#facc15','#38bdf8'];
@@ -145,6 +174,15 @@ addEventListener('keydown',ev=>{
   if(keyMap[ev.code])keys[keyMap[ev.code]]=1;
 });
 addEventListener('keyup',ev=>{if(keyMap[ev.code])keys[keyMap[ev.code]]=0});
+
+document.querySelectorAll('.tbtn[data-k]').forEach(btn=>{
+  const k=btn.dataset.k;
+  const down=ev=>{ev.preventDefault();btn.setPointerCapture?.(ev.pointerId);keys[k]=1;btn.classList.add('active')};
+  const up=ev=>{ev.preventDefault();keys[k]=0;btn.classList.remove('active')};
+  btn.addEventListener('pointerdown',down);
+  btn.addEventListener('pointerup',up);
+  btn.addEventListener('pointercancel',up);
+});
 
 let ac,osc1,osc2,egain,muted=false;
 function initAudio(){
@@ -182,7 +220,7 @@ const parts=[];let shake=0,crashT=0,running=false,score=0,delivered=0,spawnT=.7,
 function crash(){
   if(plane.crashed)return;
   apOn=false;apBtn.textContent='AP: Off';apBtn.classList.remove('on');
-  plane.crashed=true;plane.kts=0;plane.thr=0;plane.vs=0;crashT=0;shake=26;
+  plane.crashed=true;plane.kts=0;plane.thr=0;plane.vs=0;crashT=0;shake=26;rstBtn.hidden=false;
   if(egain&&ac)egain.gain.setTargetAtTime(0,ac.currentTime,.04);
   boom();
   for(let i=0;i<65;i++){
@@ -191,14 +229,15 @@ function crash(){
   }
 }
 function resetPlane(){
-  apOn=false;apBtn.textContent='AP: Off';apBtn.classList.remove('on');
+  apOn=false;apBtn.textContent='AP: Off';apBtn.classList.remove('on');rstBtn.hidden=true;
   Object.assign(plane,{x:fwn.cx-fwn.cos*160,y:fwn.cy-fwn.sin*160,alt:0,vs:0,hdg:fwn.angle+Math.PI,bank:0,pitch:0,thr:0,kts:0,gnd:true,stall:false,crashed:false});
   crashT=0;shake=0;parts.length=0;
   if(egain&&ac&&!muted)egain.gain.setTargetAtTime(.04,ac.currentTime,.06);
 }
+rstBtn.onclick=resetPlane;
 function launch(mod){
   initAudio();resetPlane();activeMod=mod;running=true;
-  menuEl.hidden=true;hudEl.hidden=false;
+  menuEl.hidden=true;hudEl.hidden=false;padL.hidden=false;padR.hidden=false;
   if(mod===2){plane.gnd=false;plane.alt=95;plane.kts=98;plane.thr=.62;plane.x=-60;plane.y=180;plane.hdg=Math.atan2(andover.cy-plane.y,andover.cx-plane.x)}
   if(mod===3){plane.gnd=false;plane.alt=68;plane.kts=76;plane.thr=.36;plane.x=andover.cx-andover.cos*480;plane.y=andover.cy-andover.sin*480;plane.hdg=andover.angle}
   pillEl.hidden=mod<0;
@@ -380,7 +419,7 @@ function tick(now){
     else if(keys.u)plane.thr=Math.min(1,plane.thr+.45*dt);
     else if(keys.d)plane.thr=Math.max(0,plane.thr-.55*dt);
     const ri=keys.r-keys.l,pi=keys.q-keys.e,gElev=findRW(plane.x,plane.y)?0:ridge(plane.x,plane.y);
-    if(ri||pi)apOn=false,apBtn.textContent='AP: Off',apBtn.classList.remove('on');
+    if(ri||pi){apOn=false;apBtn.textContent='AP: Off';apBtn.classList.remove('on')}
     if(plane.gnd){
       plane.bank+=(0-plane.bank)*Math.min(1,8*dt);
       plane.hdg+=ri*Math.min(1,plane.kts/25)*1.15*dt;
