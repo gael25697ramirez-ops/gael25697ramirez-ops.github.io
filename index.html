@@ -65,6 +65,8 @@
 
   <div class="hud">
     <span>Rings: <span id="score">0</span></span>
+    <span>Alt: <span id="alt">70</span>m</span>
+    <span>Pitch: Q/E</span>
     <button id="cam" type="button">Cam: Chase (C)</button>
     <button id="mute" type="button">Sound: On</button>
     <button id="fs" type="button">Fullscreen</button>
@@ -76,6 +78,7 @@
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
     const scoreEl = document.getElementById('score');
+    const altEl = document.getElementById('alt');
     const camBtn = document.getElementById('cam');
     const startBtn = document.getElementById('start-btn');
     const muteBtn = document.getElementById('mute');
@@ -100,7 +103,15 @@
     }
     camBtn.addEventListener('click', cycleCamera);
 
-    const keys = { left: false, right: false, up: false, down: false, boost: false };
+    const keys = {
+      left: false,
+      right: false,
+      up: false,
+      down: false,
+      climb: false,
+      dive: false,
+      boost: false
+    };
     window.addEventListener('keydown', e => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
         e.preventDefault();
@@ -113,8 +124,10 @@
       if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
       if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+      if (e.code === 'KeyQ') keys.climb = true;
+      if (e.code === 'KeyE') keys.dive = true;
       if (e.code === 'Space') keys.boost = true;
-      if (!running && (keys.left || keys.right || keys.up || keys.down || keys.boost)) {
+      if (!running && (keys.left || keys.right || keys.up || keys.down || keys.climb || keys.dive || keys.boost)) {
         startGame();
       }
     });
@@ -123,6 +136,8 @@
       if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
       if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+      if (e.code === 'KeyQ') keys.climb = false;
+      if (e.code === 'KeyE') keys.dive = false;
       if (e.code === 'Space') keys.boost = false;
     });
 
@@ -179,7 +194,7 @@
       }
     });
 
-    const plane = { x: -120, y: 0, alt: 70, angle: 0, bank: 0, speed: 0 };
+    const plane = { x: -120, y: 0, alt: 70, angle: 0, bank: 0, pitch: 0, speed: 0 };
 
     const roofColors = ['#b91c1c', '#1d4ed8', '#92400e', '#4338ca'];
     const props = [];
@@ -208,7 +223,7 @@
       return {
         x: (Math.random() - 0.5) * (WORLD - 360),
         y: (Math.random() - 0.5) * (WORLD - 360),
-        alt: 70,
+        alt: 45 + Math.round(Math.random() * 110),
         r: 36,
         hit: false
       };
@@ -243,7 +258,9 @@
     }
 
     function drawPerspectiveView(isCockpit) {
-      const horizonY = h * 0.44;
+      const pitchShift = plane.pitch * h * 0.28;
+      const horizonY = Math.max(h * 0.14, Math.min(h * 0.78, h * 0.44 + pitchShift));
+
       const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
       sky.addColorStop(0, '#0284c7');
       sky.addColorStop(1, '#bae6fd');
@@ -261,7 +278,7 @@
       const back = isCockpit ? 0 : 125;
       const camX = plane.x - cosA * back;
       const camY = plane.y - sinA * back;
-      const camZ = plane.alt + (isCockpit ? 8 : 34);
+      const camZ = plane.alt + (isCockpit ? 8 : 34 - plane.pitch * 18);
       const focal = Math.min(w, h) * 0.88;
 
       const runwayPts = [
@@ -328,10 +345,11 @@
       }
 
       if (isCockpit) {
+        const dashOffset = Math.round(plane.pitch * 18);
         ctx.fillStyle = '#1e293b';
-        ctx.fillRect(0, h - 54, w, 54);
+        ctx.fillRect(0, h - 54 + dashOffset, w, 90);
         ctx.fillStyle = '#ef4444';
-        ctx.fillRect(w / 2 - 4, h - 78, 8, 28);
+        ctx.fillRect(w / 2 - 4, h - 78 + dashOffset, 8, 28);
         ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -342,7 +360,7 @@
         ctx.stroke();
       } else {
         ctx.save();
-        ctx.translate(w / 2, h * 0.68);
+        ctx.translate(w / 2, h * 0.68 - plane.pitch * 26);
         ctx.rotate(plane.bank * 0.55);
         ctx.fillStyle = '#ef4444';
         ctx.fillRect(-76, -5, 152, 10);
@@ -504,6 +522,11 @@
         plane.angle += turn * 2.1 * dt;
         plane.bank += (turn - plane.bank) * Math.min(1, 8 * dt);
 
+        const targetPitch = (keys.climb ? 1 : 0) - (keys.dive ? 1 : 0);
+        plane.pitch += (targetPitch - plane.pitch) * Math.min(1, 5.5 * dt);
+        plane.alt = Math.max(18, Math.min(220, plane.alt + plane.pitch * 68 * dt));
+        altEl.textContent = String(Math.round(plane.alt));
+
         const targetSpeed = keys.boost ? 440 : keys.up ? 320 : keys.down ? 140 : 230;
         plane.speed += (targetSpeed - plane.speed) * Math.min(1, 5 * dt);
 
@@ -511,13 +534,15 @@
         plane.y = Math.max(-HALF + 40, Math.min(HALF - 40, plane.y + Math.sin(plane.angle) * plane.speed * dt));
 
         if (engineOsc && audioCtx && !muted) {
-          const pitch = 52 + plane.speed * 0.14;
+          const pitch = 52 + plane.speed * 0.14 + plane.pitch * 8;
           engineOsc.frequency.setTargetAtTime(pitch, audioCtx.currentTime, 0.05);
         }
 
         for (let i = 0; i < rings.length; i++) {
           const ring = rings[i];
-          if (!ring.hit && Math.hypot(ring.x - plane.x, ring.y - plane.y) < ring.r + 18) {
+          const horizHit = Math.hypot(ring.x - plane.x, ring.y - plane.y) < ring.r + 18;
+          const altHit = Math.abs(ring.alt - plane.alt) < 42;
+          if (!ring.hit && horizHit && altHit) {
             ring.hit = true;
             score += 1;
             scoreEl.textContent = String(score);
